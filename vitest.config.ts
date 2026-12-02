@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
+        // Temporal: Node ≥26 default; Node 24 (worker-verify) needs --harmony-temporal (not via NODE_OPTIONS)
+        execArgv: ['--harmony-temporal'],
         include: ['test/**/*.test.ts'],
         passWithNoTests: true,
         coverage: {
