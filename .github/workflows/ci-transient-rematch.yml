@@ -1,0 +1,44 @@
+# CI completed 后瞬时失败自愈（workflow_run rematch）。
+# 复制到 Worker .github/workflows/ci-transient-rematch.yml（与 ci.yml 并列）。
+# 逻辑在 worker-actions 可复用 workflow；本文件只监听 CI 完成并传入 run 元数据。
+# workers-world actions bundle: actions/v0.2.82（禁止 @master）
+# workflow_run 只加载默认分支上的本文件；须合入该仓 default dev_* 后才生效。
+name: CI transient rematch
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] — same-repo gate in reusable + pinned reusable + no PR head checkout
+    workflows:
+      - CI
+    types: [completed]
+    branches:
+      - master
+      - "dev_*"
+      - "cursor/**"
+
+permissions: {}
+
+concurrency:
+  group: ci-transient-rematch-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rematch:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.repository.id == github.repository_id &&
+      github.event.workflow_run.head_repository.id == github.repository_id &&
+      github.event.workflow_run.head_repository.fork == false &&
+      github.event.workflow_run.name == 'CI'
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    uses: workers-world/worker-actions/.github/workflows/worker-ci-workflow-run-rematch.yml@actions/v0.2.82
+    with:
+      run_id: ${{ github.event.workflow_run.id }}
+      run_attempt: ${{ github.event.workflow_run.run_attempt }}
+      head_sha: ${{ github.event.workflow_run.head_sha }}
+      workflow_name: ${{ github.event.workflow_run.name }}
+      workflow_event: ${{ github.event.workflow_run.event }}
+    secrets:
+      GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
