@@ -33,7 +33,7 @@ jobs:
       actions: write
       checks: read
       contents: read
-    uses: workers-world/worker-actions/.github/workflows/worker-ci-workflow-run-rematch.yml@actions/v0.2.82
+    uses: workers-world/worker-actions/.github/workflows/worker-ci-workflow-run-rematch.yml@actions/v0.2.85
     with:
       run_id: ${{ github.event.workflow_run.id }}
       run_attempt: ${{ github.event.workflow_run.run_attempt }}
