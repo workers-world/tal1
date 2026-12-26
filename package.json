@@ -4,13 +4,18 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev --mode development",
+    "deploy": "npm run deploy:remote",
     "check": "npm run lint && tsc --noEmit",
     "test": "node ./node_modules/vitest/vitest.mjs run",
     "test:coverage": "node ./node_modules/vitest/vitest.mjs run --coverage",
     "lint": "npx --yes @biomejs/biome@2.5.1 check src",
-    "format": "npx --yes @biomejs/biome@2.5.1 format --write src"
+    "format": "npx --yes @biomejs/biome@2.5.1 format --write src",
+    "deploy:upload": "workers-deploy-worker",
+    "preview:upload": "workers-preview-worker",
+    "deploy:remote": "npm run deploy:upload",
+    "preview:remote": "npm run preview:upload",
+    "deploy:cf": "npm run deploy:remote"
   },
   "dependencies": {
     "framework_sdk_worker": "npm:@workers-world/framework_sdk_worker@0.4.78"
@@ -20,7 +25,8 @@
     "@vitest/coverage-v8": "^5.0.4",
     "typescript": "^5.9.3",
     "vitest": "^5.0.4",
-    "wrangler": "4.176.1"
+    "wrangler": "4.176.1",
+    "cf": "^1.4.0"
   },
   "overrides": {
     "hono": "4.13.16",
