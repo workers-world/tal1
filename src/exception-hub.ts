@@ -65,24 +65,51 @@ export interface ExceptionHubResult {
     intake: ReturnType<typeof intakePlatformAssembleUncaughtException> | null;
 }
 
-/** Tail TraceItem 上尝试读取的平台 hop（字段因 workerd 版本而异，fail-open） */
-function resolveTailHop(event: TraceExceptionEvent): { requestId?: string; note?: string } {
-    const record = event as TraceExceptionEvent & {
-        diagnosticsChannelId?: string;
-        rayId?: string;
-        requestId?: string;
-        invocationId?: string;
-    };
-    const requestId =
-        record.invocationId?.trim() ||
-        record.requestId?.trim() ||
-        record.diagnosticsChannelId?.trim() ||
-        record.rayId?.trim() ||
-        undefined;
-    if (requestId) {
-        return { requestId };
+function readHeader(headers: Record<string, string> | undefined, name: string): string | undefined {
+    if (!headers) {
+        return undefined;
     }
-    return { note: 'tal1-tail: TraceItem 无 requestId/invocationId（平台字段未暴露）' };
+    const want = name.toLowerCase();
+    for (const [key, value] of Object.entries(headers)) {
+        if (key.toLowerCase() !== want) {
+            continue;
+        }
+        const trimmed = String(value ?? '').trim();
+        return trimmed || undefined;
+    }
+    return undefined;
+}
+
+function asNonEmpty(value: string | null | undefined): string | undefined {
+    const trimmed = String(value ?? '').trim();
+    return trimmed || undefined;
+}
+
+function asFiniteNumber(value: number | null | undefined): number | undefined {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return undefined;
+    }
+    return value;
+}
+
+/** 经典 TraceItem 没有顶层 requestId/invocationId；fetch 用 cf-ray，其余附 DO/时间窗字段 */
+function resolveTailHop(event: TraceExceptionEvent): { cfRay?: string; note?: string } {
+    const cfRay = readHeader(event.event?.request?.headers, 'cf-ray');
+    if (cfRay) {
+        return { cfRay };
+    }
+    const attached: string[] = [];
+    if (asNonEmpty(event.durableObjectId)) {
+        attached.push('durableObjectId');
+    }
+    if (asFiniteNumber(event.eventTimestamp) != null) {
+        attached.push('eventTimestamp');
+    }
+    if (asNonEmpty(event.entrypoint)) {
+        attached.push('entrypoint');
+    }
+    const extra = attached.length > 0 ? `；已附 ${attached.join(' / ')}` : '';
+    return { note: `tal1-tail: 经典 TraceItem 无 invocationId${extra}` };
 }
 
 function collectErrorInfo(logs: TraceLogLike[] | null | undefined): TraceErrorInfoLike[] {
@@ -221,21 +248,28 @@ export function analyzeExceptionEvent(event: TraceExceptionEvent): ExceptionHubR
     const stack = exceptions.length > 0 ? joinStacks(exceptions) : error;
 
     const hop = resolveTailHop(event);
+    const durableObjectId = asNonEmpty(event.durableObjectId);
+    const entrypoint = asNonEmpty(event.entrypoint);
+    const executionModel = asNonEmpty(event.executionModel);
+    const eventTimestamp = asFiniteNumber(event.eventTimestamp);
     const intake = intakePlatformAssembleUncaughtException({
         producer: TAIL_SCRIPT_NAME,
         worker: scriptName,
         error,
         hop: {
-            ...(hop.requestId ? { requestId: hop.requestId, invocationId: hop.requestId } : {}),
+            ...(hop.cfRay ? { cfRay: hop.cfRay } : {}),
             ...(hop.note ? { note: hop.note } : {}),
             scriptName,
         },
-        requestId: hop.requestId,
         context: {
             stack,
             path,
             outcome,
             ...(event.scriptVersion?.id ? { scriptVersionId: event.scriptVersion.id } : {}),
+            ...(durableObjectId ? { durableObjectId } : {}),
+            ...(entrypoint ? { entrypoint } : {}),
+            ...(executionModel ? { executionModel } : {}),
+            ...(eventTimestamp != null ? { eventTimestamp } : {}),
         },
     });
 

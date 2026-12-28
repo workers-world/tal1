@@ -59,6 +59,76 @@ describe('analyzeExceptionEvent', () => {
         expect(errorItem?.value).toBe('x is not a function');
     });
 
+    it('puts fetch cf-ray on Workers trace and does not invent requestId', () => {
+        const { intake } = analyzeExceptionEvent({
+            scriptName: 'dsp1',
+            outcome: 'exception',
+            event: {
+                request: {
+                    method: 'GET',
+                    url: 'https://api.mailworld.uk/dsp1/health',
+                    headers: { 'CF-RAY': '57d55f210d7b95f3' },
+                },
+            },
+            exceptions: [{ name: 'Error', message: 'boom' }],
+        });
+        const payload = intake?.payload as {
+            index?: { requestId?: string; cfRay?: string };
+            blocks?: Array<{ type?: string; data?: { cfRay?: string; note?: string } }>;
+        };
+        expect(payload.index?.cfRay).toBe('57d55f210d7b95f3');
+        expect(payload.index?.requestId).toBeUndefined();
+        const obs = payload.blocks?.find((block) => block.type === 'intake.observability_ref');
+        expect(obs?.data?.cfRay).toBe('57d55f210d7b95f3');
+        expect(JSON.stringify(intake?.payload)).not.toContain('平台字段未暴露');
+    });
+
+    it('attaches DO TraceItem fields when there is no fetch ray', () => {
+        const { intake } = analyzeExceptionEvent({
+            scriptName: 'dsp1',
+            outcome: 'exception',
+            durableObjectId: 'abcd1234',
+            entrypoint: 'DspDispatchAgent',
+            executionModel: 'durableObject',
+            eventTimestamp: 1766918400000,
+            exceptions: [
+                {
+                    name: 'Error',
+                    message: 'Durable Object reset because its code was updated.',
+                },
+            ],
+        });
+        const payload = intake?.payload as {
+            index?: { requestId?: string; cfRay?: string };
+            blocks?: Array<{
+                type?: string;
+                data?: {
+                    items?: Array<{ key?: string; value?: string }>;
+                    note?: string;
+                    cfRay?: string;
+                    cfRequestId?: string;
+                };
+            }>;
+        };
+        expect(payload.index?.requestId).toBeUndefined();
+        expect(payload.index?.cfRay).toBeUndefined();
+        const items = Object.fromEntries(
+            (payload.blocks ?? [])
+                .flatMap((block) => block.data?.items ?? [])
+                .map((item) => [item.key, item.value]),
+        );
+        expect(items.durableObjectId).toBe('abcd1234');
+        expect(items.entrypoint).toBe('DspDispatchAgent');
+        expect(items.executionModel).toBe('durableObject');
+        expect(items.eventTimestamp).toBe('1766918400000');
+        const obs = payload.blocks?.find((block) => block.type === 'intake.observability_ref');
+        expect(obs?.data?.note).toBe(
+            'tal1-tail: 经典 TraceItem 无 invocationId；已附 durableObjectId / eventTimestamp / entrypoint',
+        );
+        expect(obs?.data?.cfRequestId).toBeUndefined();
+        expect(JSON.stringify(intake?.payload)).not.toContain('平台字段未暴露');
+    });
+
     it('logs errorInfo only without intake', () => {
         const { log, intake } = analyzeExceptionEvent({
             scriptName: 'email-rule-worker',
