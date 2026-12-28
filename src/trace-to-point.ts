@@ -29,10 +29,15 @@ export interface TraceLike {
     wallTimeMs?: number;
     cpuTime?: number;
     wallTime?: number;
+    eventTimestamp?: number | null;
+    durableObjectId?: string | null;
+    entrypoint?: string | null;
+    executionModel?: string | null;
     event?: {
         request?: {
             url?: string;
             method?: string;
+            headers?: Record<string, string>;
         };
     } | null;
 }
