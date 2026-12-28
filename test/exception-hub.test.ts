@@ -50,6 +50,13 @@ describe('analyzeExceptionEvent', () => {
         expect(intake?.source).toEqual({ producer: 'tal1', worker: 'notify-worker' });
         expect(intake?.title).toContain(UNCAUGHT_REASON);
         expect(JSON.stringify(intake?.payload)).toContain('src/down.ts:30:8');
+        const payload = intake?.payload as {
+            blocks?: Array<{ data?: { items?: Array<{ key?: string; value?: string }> } }>;
+        };
+        const errorItem = payload?.blocks
+            ?.flatMap((block) => block.data?.items ?? [])
+            .find((item) => item.key === 'error');
+        expect(errorItem?.value).toBe('x is not a function');
     });
 
     it('logs errorInfo only without intake', () => {
