@@ -215,7 +215,9 @@ export function analyzeExceptionEvent(event: TraceExceptionEvent): ExceptionHubR
     }
 
     const primary = exceptions[0] ?? { name: 'Error', message: outcome };
-    const error = formatExceptionShort(primary);
+    // 白名单匹配键 = 原生 exception.message（Dashboard / Observability 原文），不拼 Name: msg
+    const rawMessage = String(primary.message ?? '').trim();
+    const error = rawMessage || formatExceptionShort(primary);
     const stack = exceptions.length > 0 ? joinStacks(exceptions) : error;
 
     const hop = resolveTailHop(event);

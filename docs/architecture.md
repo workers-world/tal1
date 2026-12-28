@@ -12,7 +12,7 @@ TAL1 is a **single tail consumer** for many producer Workers. It:
 1. Producer runs (fetch, cron, queue, …). With `upload_source_maps = true`, CF remaps uncaught stacks after the invocation.
 2. Cloudflare invokes TAL1 `tail(events)` with trace metadata (including `exceptions[]` / optional `logs[].errorInfo`).
 3. `traceToPoint()` → `recordInvocationSamples()` writes AE (skips empty `scriptName` and self `tal1`).
-4. `analyzeExceptionEvent()` / `recordExceptionHub()` → `console.error` JSON; uncaught only → `buildOpsErrorIntake` + `submitIntakeEventAsync` (`waitUntil`).
+4. `analyzeExceptionEvent()` / `recordExceptionHub()` → `console.error` JSON; uncaught only → Intake. Intake `error` 透传 `exceptions[0].message` 原文（stack 放 evidence），不算 24h 聚合。
 
 ## Design choices
 
