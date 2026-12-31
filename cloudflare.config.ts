@@ -15,12 +15,14 @@ export default defineConfig((ctx) => {
 					mode: "smart",
 				},
 				observability: {
-					enabled: true,
+					logs: {
+						enabled: false,
+					},
 					traces: {
-						enabled: true,
+						enabled: false,
 					},
 					issues: {
-						enabled: true,
+						enabled: false,
 					},
 				},
 				env: {
@@ -48,12 +50,14 @@ export default defineConfig((ctx) => {
 				mode: "smart",
 			},
 			observability: {
-				enabled: true,
+				logs: {
+					enabled: false,
+				},
 				traces: {
-					enabled: true,
+					enabled: false,
 				},
 				issues: {
-					enabled: true,
+					enabled: false,
 				},
 			},
 			env: {
