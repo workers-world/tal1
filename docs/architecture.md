@@ -5,14 +5,14 @@
 TAL1 is a **single tail consumer** for many producer Workers. It:
 
 1. Normalizes tail events into Analytics Engine `invocation_slo` (error rates / wall time by script, outcome, coarse route — **no stack in AE**)
-2. Forwards remapped uncaught exceptions to **tal1 Workers Logs** and sch1 Intake (`ops.error` / `uncaught_exception`)
+2. Forwards remapped uncaught exceptions as structured `console` JSON and sch1 Intake (`ops.error` / `uncaught_exception`). Persisted Workers Logs and traces on tal1 stay **off** (WW-2942).
 
 ## Data flow
 
 1. Producer runs (fetch, cron, queue, …). With `upload_source_maps = true`, CF remaps uncaught stacks after the invocation.
 2. Cloudflare invokes TAL1 `tail(events)` with trace metadata (including `exceptions[]` / optional `logs[].errorInfo`).
 3. `traceToPoint()` → `recordInvocationSamples()` writes AE (skips empty `scriptName` and self `tal1`).
-4. `analyzeExceptionEvent()` / `recordExceptionHub()` → `console.error` JSON; uncaught only → Intake. Intake `error` 透传 `exceptions[0].message` 原文（stack 放 evidence），不算 24h 聚合。
+4. `analyzeExceptionEvent()` / `recordExceptionHub()` → `console.error` JSON; uncaught only → Intake. Intake `error` 透传 `exceptions[0].message` 原文（stack 放 evidence），不算 24h 聚合。tal1 不再把这些 JSON 持久化进 Workers Logs。
 
 ## Design choices
 
@@ -21,7 +21,7 @@ TAL1 is a **single tail consumer** for many producer Workers. It:
 | Separate dataset from app SLO | Avoid mixing invocation metrics with `kind` / `because` business samples |
 | Path = first two segments | Enough for `/v1/chat`-style grouping; limits cardinality vs full URL |
 | Stack not in AE | blob 256-char limit; high-cardinality text breaks SLO GROUP BY |
-| Stack in Logs + Intake | System runtime signal for crash localization; Intake daily-deduped, no email flood |
+| Stack in console JSON + Intake | System runtime signal for crash localization; Intake daily-deduped, no email flood. tal1 persisted Logs/traces off to save Observability quota |
 | Platform transients → warn, no Intake | CF container/DO capacity errors are retryable; `console.error` of `tal1_exception` trips `telemetry_error_burst` |
 | `errorInfo` not Intake | Caught logs already may go via business `reportOpsError` |
 | No app log parsing for SLO | Fragile; business SLO belongs in app code or structured metrics |

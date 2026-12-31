@@ -1,7 +1,7 @@
 /**
  * Central tail portal:
  * 1) AE invocation_slo（无 stack）
- * 2) 未捕获/已记录异常 → tal1 Workers Logs；未捕获另进 sch1 Intake
+ * 2) 未捕获/已记录异常 → console JSON；未捕获另进 sch1 Intake（tal1 持久 Logs 关闭）
  */
 import type { Env } from './env.js';
 import { recordExceptionHub, type TraceExceptionEvent } from './exception-hub.js';

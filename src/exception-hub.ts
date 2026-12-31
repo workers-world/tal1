@@ -231,7 +231,7 @@ export function analyzeExceptionEvent(event: TraceExceptionEvent): ExceptionHubR
         ...(platformReason ? { platformReason } : {}),
     };
 
-    // 平台瞬时错误：Workers Logs 用 warn，避免 error burst 触发 telemetry_error_burst
+    // 平台瞬时错误：console warn，避免 error burst 触发 telemetry_error_burst
     if (platformReason) {
         return { log, intake: null };
     }
@@ -276,7 +276,7 @@ export function analyzeExceptionEvent(event: TraceExceptionEvent): ExceptionHubR
     return { log, intake };
 }
 
-/** 写 tal1 Workers Logs +（可选）sch1 Intake；不发邮件 */
+/** 打 console JSON +（可选）sch1 Intake；不发邮件。tal1 持久 Logs 关闭，不以 Dashboard Logs 为查询面 */
 export function recordExceptionHub(
     events: readonly TraceExceptionEvent[],
     env: IntakeEnv,

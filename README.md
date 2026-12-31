@@ -3,7 +3,7 @@
 Central [Tail Worker](https://developers.cloudflare.com/workers/observability/logs/tail-workers/) that:
 
 1. Writes **invocation-level** samples to [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/) (`invocation_slo`)
-2. Aggregates **uncaught exceptions** (source-mapped stacks when producers set `upload_source_maps = true`) into **tal1 Workers Logs** and sch1 Intake
+2. Aggregates **uncaught exceptions** (source-mapped stacks when producers set `upload_source_maps = true`) into structured `console` JSON and sch1 Intake
 
 Producer Workers only add `[[tail_consumers]]` — they do **not** need their own Analytics Engine binding for the SLO layer.
 
@@ -14,11 +14,11 @@ flowchart LR
   producers[Producer Workers]
   tal1[TAL1 tail handler]
   ae["Analytics Engine invocation_slo"]
-  logs[tal1 Workers Logs]
+  cons[structured console JSON]
   sch1[sch1 Intake ops.error]
   producers -->|tail_consumers| tal1
   tal1 -->|writeDataPoint| ae
-  tal1 -->|console.error JSON| logs
+  tal1 -->|console.error JSON| cons
   tal1 -->|uncaught only daily dedup| sch1
 ```
 
@@ -38,9 +38,11 @@ After each producer invocation, TAL1 writes **one** data point:
 
 **Not in AE:** `console.log` bodies, headers, stack traces, or request URLs with query strings (cardinality / PII).
 
-### Exception hub (Logs + Intake)
+### Exception hub (console + Intake)
 
-| Signal | tal1 Workers Logs | sch1 Intake |
+tal1 **persisted Workers Logs and traces are off** (WW-2942) so this tail portal does not consume the account Observability quota. `console.error` / `console.warn` still emit structured JSON for live `wrangler tail`. Crash localization uses **sch1 Intake evidence** plus each producer’s own Logs.
+
+| Signal | tal1 console JSON | sch1 Intake |
 |--------|-------------------|-------------|
 | Uncaught `exceptions[]` (remap after `upload_source_maps`) | JSON `msg=tal1_exception` (`console.error`) | `ops.error` / `reason=uncaught_exception`（按日去重；**不发邮件**） |
 | Known CF platform transients (container unavailable, DO overloaded, …) | JSON `msg=tal1_platform_transient` (`console.warn`) | **否**（可重试的平台供给/过载，避免 `telemetry_error_burst`） |

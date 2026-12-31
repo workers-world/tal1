@@ -20,16 +20,19 @@ mode = "smart"
 binding = "AE_INVOCATION_SLO"
 dataset = "invocation_slo"
 
+# WW-2942：tal1 为全账号 tail 门户，关闭持久 Logs / traces / issues，避免吃 Observability 额度。
+# SLO 走 AE invocation_slo；未捕获异常走 sch1 Intake。
 [observability]
-enabled = true
+enabled = false
+
+[observability.logs]
+enabled = false
 
 [observability.traces]
-enabled = true
+enabled = false
 
-# CF Workers Issues（WW-45）：平台归组异常/5xx/console.error（Wrangler ≥ 4.134.0）
-# 勿只在 Dashboard Enable——下次 wrangler deploy 会关掉。Automations → Phase 2。
 [observability.issues]
-enabled = true
+enabled = false
 
 # 未捕获异常 → sch1 Intake（ops.error / uncaught_exception）；缺 binding 时静默跳过
 [[services]]
