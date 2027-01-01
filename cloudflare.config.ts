@@ -5,7 +5,7 @@ export default defineConfig((ctx) => {
 		return {
 			worker: {
 				name: "tal1",
-				compatibilityDate: "2026-12-01",
+				compatibilityDate: "2027-01-01",
 				compatibilityFlags: [
 					"new_module_registry",
 				],
@@ -40,7 +40,7 @@ export default defineConfig((ctx) => {
 	return {
 		worker: {
 			name: "tal1",
-			compatibilityDate: "2026-12-01",
+			compatibilityDate: "2027-01-01",
 			compatibilityFlags: [
 				"new_module_registry",
 			],
